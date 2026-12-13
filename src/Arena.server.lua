@@ -1,9 +1,130 @@
--- DON'T PRESS IT v0.3
+-- DON'T PRESS IT v0.4
 -- Letakkan Script ini di ServerScriptService, lalu tekan Play.
 local Workspace = game:GetService("Workspace")
 local TweenService = game:GetService("TweenService")
 local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")
+
+-- Player economy: session rewards and additive, idempotent persistence.
+local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
+local store = DataStoreService:GetDataStore("DontPressItPlayerData_v1")
+local WIN_COINS = 25
+local profiles = {}
+local closing = false
+
+local function amount(value)
+	if type(value) ~= "number" or value ~= value then return 0 end
+	return math.clamp(math.floor(value), 0, 1000000000)
+end
+
+local function loadPlayer(player)
+	if profiles[player] then return end
+	local profile = {ready = false, persistent = false, saving = false, coins = 0, wins = 0, savedCoins = 0, savedWins = 0, session = HttpService:GenerateGUID(false)}
+	profiles[player] = profile
+	local stats = Instance.new("Folder")
+	stats.Name = "leaderstats"
+	local wins = Instance.new("IntValue")
+	wins.Name = "Wins"
+	wins.Parent = stats
+	local coins = Instance.new("IntValue")
+	coins.Name = "Coins"
+	coins.Parent = stats
+	stats.Parent = player
+	profile.coinsValue = coins
+	profile.winsValue = wins
+	local ok, data
+	for attempt = 1, 3 do
+		ok, data = pcall(function() return store:GetAsync("player_" .. player.UserId) end)
+		if ok or player.Parent ~= Players or closing then break end
+		task.wait(attempt)
+	end
+	if profiles[player] ~= profile or player.Parent ~= Players then return end
+	if ok then
+		data = type(data) == "table" and data or {}
+		coins.Value = amount(data.Coins)
+		wins.Value = amount(data.Wins)
+		profile.persistent = true
+	else
+		warn("[Don't Press It] Data load failed; session-only rewards for " .. player.Name)
+	end
+	profile.ready = true
+end
+
+local function savePlayer(player)
+	local p = profiles[player]
+	if not p or not p.ready or not p.persistent then return end
+	while p.saving do task.wait(0.1) end
+	if p.savedCoins == p.coins and p.savedWins == p.wins then return end
+	p.saving = true
+	local targetCoins, targetWins = p.coins, p.wins
+	local ok, err
+	for attempt = 1, 3 do
+		ok, err = pcall(function()
+			return store:UpdateAsync("player_" .. player.UserId, function(old)
+				old = type(old) == "table" and old or {}
+				local sessions = type(old.Sessions) == "table" and old.Sessions or {}
+				local prior = type(sessions[p.session]) == "table" and sessions[p.session] or {}
+				local now = os.time()
+				-- Retain recent receipts so retrying an uncertain save cannot double-credit.
+				for id, receipt in pairs(sessions) do
+					if id ~= p.session and type(receipt) == "table" and type(receipt.At) == "number" and now - receipt.At > 604800 then
+						sessions[id] = nil
+					end
+				end
+				local newCoins = amount(old.Coins) + math.max(0, targetCoins - amount(prior.Coins))
+				local newWins = amount(old.Wins) + math.max(0, targetWins - amount(prior.Wins))
+				sessions[p.session] = {Coins = targetCoins, Wins = targetWins, At = now}
+				return {Coins = amount(newCoins), Wins = amount(newWins), Sessions = sessions}
+			end)
+		end)
+		if ok then break end
+		if attempt < 3 then task.wait(attempt) end
+	end
+	if ok then
+		p.savedCoins, p.savedWins = targetCoins, targetWins
+	else
+		warn("[Don't Press It] Save failed for " .. player.Name .. ": " .. tostring(err))
+	end
+	p.saving = false
+end
+
+local function rewardWinner(player)
+	local p = profiles[player]
+	if closing or not p or not p.ready or player.Parent ~= Players then return false end
+	p.coins += WIN_COINS
+	p.wins += 1
+	p.coinsValue.Value += WIN_COINS
+	p.winsValue.Value += 1
+	return true
+end
+
+Players.PlayerAdded:Connect(loadPlayer)
+Players.PlayerRemoving:Connect(function(player)
+	savePlayer(player)
+	profiles[player] = nil
+end)
+for _, player in Players:GetPlayers() do task.spawn(loadPlayer, player) end
+task.spawn(function()
+	while not closing do
+		task.wait(60)
+		if closing then break end
+		for player in pairs(profiles) do task.spawn(savePlayer, player) end
+	end
+end)
+game:BindToClose(function()
+	closing = true
+	local pending = 0
+	for player in pairs(profiles) do
+		pending += 1
+		task.spawn(function()
+			savePlayer(player)
+			pending -= 1
+		end)
+	end
+	local deadline = time() + 25
+	while pending > 0 and time() < deadline do task.wait(0.1) end
+end)
 
 local arena = Instance.new("Model")
 arena.Name = "DontPressItArena"
@@ -271,7 +392,7 @@ local function preparePlayers()
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
 		local h = character and character:FindFirstChildOfClass("Humanoid")
-		if h and h.Health > 0 and character:FindFirstChild("HumanoidRootPart") then
+		if profiles[player] and profiles[player].ready and h and h.Health > 0 and character:FindFirstChild("HumanoidRootPart") then
 			index += 1
 			local angle = index * 2.399963
 			moveCharacter(character, Vector3.new(math.cos(angle) * 12, 7, math.sin(angle) * 12))
@@ -351,7 +472,12 @@ while true do
 	local winners = {}
 	if success then
 		for player in pairs(participants) do
-			if alive(player) then table.insert(winners, player.DisplayName) end
+			if alive(player) then
+				table.insert(winners, player.DisplayName)
+				if rewardWinner(player) then
+					print("[Don't Press It] Reward: " .. player.Name .. " +25 Coins, +1 Win")
+				end
+			end
 		end
 	end
 	if not success and next(participants) ~= nil then
@@ -359,7 +485,7 @@ while true do
 	elseif #winners == 0 then
 		showStatus("Tidak ada pemenang!")
 	else
-		showStatus("Pemenang (" .. #winners .. "): " .. table.concat(winners, ", "))
+		showStatus("Pemenang (" .. #winners .. "): " .. table.concat(winners, ", ") .. " | +25 Coins")
 	end
 	print("[Don't Press It] Round " .. roundNumber .. " | Winners: " .. table.concat(winners, ", "))
 	task.wait(5)
