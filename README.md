@@ -1,6 +1,6 @@
 # DON'T PRESS IT
 
-Roblox v0.8 — Audio Update.
+Roblox v0.9 — Stability & Multiplayer Preparation.
 
 ## Instalasi manual
 1. Stop testing (Shift+F5).
@@ -34,3 +34,11 @@ V0.4.1 telah dikonfirmasi dari screenshot pengguna: 25 Coins dan 1 Win, DataStor
 - Menggunakan asset Roblox 12221990 dengan variasi volume dan pitch; ketersediaan playback belum diuji.
 - Musik opsional: isi MUSIC_ID dengan rbxassetid://ID dari audio Creator Store yang diizinkan untuk experience. Default kosong, musik belum aktif.
 - Semua fitur v0.7 dipertahankan. V0.8 belum diuji di Studio, mobile, multiplayer atau DataStore nyata.
+
+
+## v0.9 — Stability & Multiplayer Preparation
+- Studio session-only secara default untuk menghindari error API; set STUDIO_PERSISTENCE = true hanya pada experience testing privat yang sudah dipublikasikan dan API diizinkan.
+- HUD menandai saldo sesi, pembatas lobby, batas tinggi arena, pemain keluar tidak dapat menang, toko membatasi spam dan ditutup di server live jika load data gagal.
+- Prompt mendukung keyboard, gamepad dan sentuhan; HUD lebih lebar dan teks wrap.
+- Belum diuji langsung di Studio. Uji Server & Clients dengan 2 pemain: tekan tombol bersamaan, satu mati satu bertahan, respawn di lobby, pembelian dan saldo masing-masing, putus koneksi saat ronde, ulang ronde. Uji Device Emulator dan penyimpanan di experience test terpisah.
+- Musik masih memerlukan aset berizin; audio, persistence dan multiplayer belum diverifikasi. Jangan rilis publik sebelum pengujian.
