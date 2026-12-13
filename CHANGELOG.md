@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.8 — Audio Update
+- SoundService cues untuk tombol, tiga detik terakhir intermission, awal ronde, event, kemenangan, kekalahan, dan transaksi kosmetik berhasil.
+- Menggunakan asset Roblox 12221990 dengan variasi volume dan pitch; ketersediaan playback belum diuji.
+- Musik opsional: isi MUSIC_ID dengan rbxassetid://ID dari audio Creator Store yang diizinkan untuk experience. Default kosong, musik belum aktif.
+- Semua fitur v0.7 dipertahankan. V0.8 belum diuji di Studio, mobile, multiplayer atau DataStore nyata.
+
 ## v0.7 — Visual & UI
 - Tema sci-fi neon: frame arena, lampu tepi, menara sudut, pencahayaan tombol, lobby dan display shop.
 - Dekorasi tidak memiliki collision, touch, atau raycast query agar tidak mengganggu event.
