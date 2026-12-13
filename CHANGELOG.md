@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.9 — Stability & Multiplayer Preparation
+- Studio session-only secara default untuk menghindari error API; set STUDIO_PERSISTENCE = true hanya pada experience testing privat yang sudah dipublikasikan dan API diizinkan.
+- HUD menandai saldo sesi, pembatas lobby, batas tinggi arena, pemain keluar tidak dapat menang, toko membatasi spam dan ditutup di server live jika load data gagal.
+- Prompt mendukung keyboard, gamepad dan sentuhan; HUD lebih lebar dan teks wrap.
+- Belum diuji langsung di Studio. Uji Server & Clients dengan 2 pemain: tekan tombol bersamaan, satu mati satu bertahan, respawn di lobby, pembelian dan saldo masing-masing, putus koneksi saat ronde, ulang ronde. Uji Device Emulator dan penyimpanan di experience test terpisah.
+- Musik masih memerlukan aset berizin; audio, persistence dan multiplayer belum diverifikasi. Jangan rilis publik sebelum pengujian.
+
 ## v0.8 — Audio Update
 - SoundService cues untuk tombol, tiga detik terakhir intermission, awal ronde, event, kemenangan, kekalahan, dan transaksi kosmetik berhasil.
 - Menggunakan asset Roblox 12221990 dengan variasi volume dan pitch; ketersediaan playback belum diuji.
