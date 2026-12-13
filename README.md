@@ -1,13 +1,13 @@
 # DON'T PRESS IT
 
-Prototype Roblox v0.2 — Random Events.
+Roblox v0.3 — Survival Rounds.
 
-## Instalasi manual (tanpa Rojo)
-1. Buka project Baseplate. Hapus SpawnLocation bawaan jika masih ada.
-2. Buat atau buka Script yang sudah ada di ServerScriptService.
-3. Ganti seluruh isi Script dengan `src/Arena.server.lua` terbaru. Jangan buat Script kedua.
-4. Tekan Play (F5), dekati tombol merah, tekan E.
-5. Uji lima event: Lava Floor, Meteor Shower, Low Gravity, Super Speed, Blackout. Event berlangsung sekitar 15 detik, cooldown 2 detik.
-6. Periksa reset arena, kecepatan, gravitasi, pencahayaan dan Output. Stop lalu simpan project.
+## Instalasi manual
+1. Stop testing (Shift+F5).
+2. Ganti seluruh isi Script lama di ServerScriptService dengan src/Arena.server.lua terbaru. Jangan buat Script kedua. Hapus SpawnLocation bawaan jika masih ada.
+3. Play (F5). Tunggu 10 detik di lobby, lalu masuk arena otomatis.
+4. Dekati tombol dan tekan E dalam 20 detik; bila tidak ditekan, event mulai otomatis.
+5. Bertahan selama event (15 detik), lihat hasil (5 detik), lalu kembali ke lobby.
+6. Uji kematian, respawn, ronde berikutnya dan Output. Stop dan simpan.
 
-GitHub belum tersinkron otomatis dengan Studio. V0.1 telah diuji oleh pengguna melalui screenshot; V0.2 belum diuji di Studio. Multiplayer belum diverifikasi. Baseplate luar arena masih bisa digunakan untuk menghindari bahaya; batas arena akan ditambahkan pada versi mendatang.
+V0.2 dilaporkan berjalan baik oleh pengguna. V0.3 belum diuji di Studio; multiplayer belum diverifikasi. Kemenangan belum disimpan atau diberi hadiah. GitHub tidak sinkron otomatis dengan Studio.
