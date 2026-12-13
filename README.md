@@ -1,16 +1,13 @@
 # DON'T PRESS IT
 
-Prototype Roblox v0.1. Arena dan tombol dibuat otomatis saat Play.
+Prototype Roblox v0.2 — Random Events.
 
 ## Instalasi manual (tanpa Rojo)
-1. Buka Roblox Studio, pilih Baseplate.
-2. Di Explorer, hapus SpawnLocation bawaan agar spawn berada di arena.
-3. Klik kanan ServerScriptService > Insert Object > Script.
-4. Namai Script Arena. Hapus kode bawaan, lalu salin seluruh isi `src/Arena.server.lua` dari GitHub.
-5. Tekan Play (F5), dekati tombol merah, tekan E. Tombol bergerak dan penghitung bertambah.
-6. Tekan Stop dan simpan project. Arena runtime akan dibuat ulang setiap Play.
+1. Buka project Baseplate. Hapus SpawnLocation bawaan jika masih ada.
+2. Buat atau buka Script yang sudah ada di ServerScriptService.
+3. Ganti seluruh isi Script dengan `src/Arena.server.lua` terbaru. Jangan buat Script kedua.
+4. Tekan Play (F5), dekati tombol merah, tekan E.
+5. Uji lima event: Lava Floor, Meteor Shower, Low Gravity, Super Speed, Blackout. Event berlangsung sekitar 15 detik, cooldown 2 detik.
+6. Periksa reset arena, kecepatan, gravitasi, pencahayaan dan Output. Stop lalu simpan project.
 
-Jika gagal, buka Output dan salin pesan error. GitHub belum tersinkron otomatis dengan Studio.
-
-## Berikutnya
-V0.2: kejadian acak. Prototype belum diuji di Roblox Studio.
+GitHub belum tersinkron otomatis dengan Studio. V0.1 telah diuji oleh pengguna melalui screenshot; V0.2 belum diuji di Studio. Multiplayer belum diverifikasi. Baseplate luar arena masih bisa digunakan untuk menghindari bahaya; batas arena akan ditambahkan pada versi mendatang.
