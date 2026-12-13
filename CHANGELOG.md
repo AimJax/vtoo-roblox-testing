@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.5 (merged onto v0.4.1)
+- Shop fisik di lobby: Blue Aura 50 Coins, Fire Aura 100 Coins, Gold Aura 150 Coins.
+- Beli, pakai, lepas, validasi server, cek saldo, kepemilikan dan efek respawn.
+- Transaksi DataStore menggunakan UpdateAsync; fallback sesi tanpa penyimpanan permanen.
+- HUD wallet dan safe initialization v0.4.1 dipertahankan. Tidak ada keuntungan gameplay dari aura.
+- V0.5 belum diuji di Studio/multiplayer atau DataStore nyata.
+
+## v0.4.1
+- Perbaikan inisialisasi DataStore dan HUD Coins/Wins.
+- Screenshot pengguna mengonfirmasi 25 Coins dan 1 Win setelah menang. DataStore ditolak oleh pengaturan Studio; mode sesi berfungsi.
+
 ## v0.4
 - Hadiah setiap pemenang: 25 Coins dan 1 Win, server-side.
 - Leaderstats bawaan Roblox, DataStore per UserId, autosave 60 detik, save saat keluar/shutdown, retry dan receipt sesi untuk menghindari duplikasi saat retry.
