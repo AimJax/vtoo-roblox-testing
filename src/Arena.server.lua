@@ -1,7 +1,9 @@
--- DON'T PRESS IT v0.1
+-- DON'T PRESS IT v0.2
 -- Letakkan Script ini di ServerScriptService, lalu tekan Play.
 local Workspace = game:GetService("Workspace")
 local TweenService = game:GetService("TweenService")
+local Players = game:GetService("Players")
+local Lighting = game:GetService("Lighting")
 
 local arena = Instance.new("Model")
 arena.Name = "DontPressItArena"
@@ -18,7 +20,7 @@ local function part(name, size, position, color)
 	return p
 end
 
-part("Floor", Vector3.new(80, 1, 80), Vector3.new(0, 2, 0), Color3.fromRGB(75, 80, 90))
+local floor = part("Floor", Vector3.new(80, 1, 80), Vector3.new(0, 2, 0), Color3.fromRGB(75, 80, 90))
 part("Pedestal", Vector3.new(5, 2, 5), Vector3.new(0, 3.5, 0), Color3.fromRGB(35, 35, 40))
 local button = part("RedButton", Vector3.new(4, 1, 4), Vector3.new(0, 5, 0), Color3.fromRGB(235, 35, 45))
 button.Material = Enum.Material.Neon
@@ -54,25 +56,189 @@ label.Font = Enum.Font.GothamBold
 label.Text = "DON'T PRESS IT"
 label.Parent = gui
 
+-- Event state is owned by the server.
+local DURATION = 15
+local rng = Random.new()
 local busy = false
 local count = 0
+local lastEvent
 local home = button.Position
+local red = button.Color
+local events = {"Lava Floor", "Meteor Shower", "Low Gravity", "Super Speed", "Blackout"}
+
+local function inArena(root)
+	local p = root.Position
+	return math.abs(p.X) <= 40 and math.abs(p.Z) <= 40 and p.Y >= 0
+end
+
+local function eachPlayer(callback)
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if humanoid and root and humanoid.Health > 0 then
+			callback(player, humanoid, root)
+		end
+	end
+end
+
+local function showStatus(message)
+	label.Text = message
+	for _, player in Players:GetPlayers() do
+		local pg = player:FindFirstChildOfClass("PlayerGui")
+		if pg then
+			local screen = pg:FindFirstChild("DontPressItStatus")
+			if not screen then
+				screen = Instance.new("ScreenGui")
+				screen.Name = "DontPressItStatus"
+				screen.ResetOnSpawn = false
+				local banner = Instance.new("TextLabel")
+				banner.Name = "Banner"
+				banner.AnchorPoint = Vector2.new(0.5, 0)
+				banner.Position = UDim2.fromScale(0.5, 0.12)
+				banner.Size = UDim2.fromScale(0.65, 0.07)
+				banner.BackgroundColor3 = Color3.fromRGB(25, 28, 35)
+				banner.BackgroundTransparency = 0.15
+				banner.TextColor3 = Color3.new(1, 1, 1)
+				banner.TextScaled = true
+				banner.Font = Enum.Font.GothamBold
+				banner.Parent = screen
+				screen.Parent = pg
+			end
+			screen.Banner.Text = message
+		end
+	end
+end
+
+local function runEvent(name)
+	local oldGravity = Workspace.Gravity
+	local oldColor, oldMaterial = floor.Color, floor.Material
+	local oldClock, oldBrightness = Lighting.ClockTime, Lighting.Brightness
+	local oldAmbient, oldOutdoor = Lighting.Ambient, Lighting.OutdoorAmbient
+	local speeds = {}
+	local objects = Instance.new("Folder")
+	objects.Name = "EventObjects"
+	objects.Parent = arena
+
+	local function meteor()
+		local x, z = rng:NextNumber(-35, 35), rng:NextNumber(-35, 35)
+		local warning = part("MeteorWarning", Vector3.new(8, 0.12, 8), Vector3.new(x, 2.6, z), Color3.fromRGB(255, 70, 0))
+		warning.CanCollide = false
+		warning.CanTouch = false
+		warning.Material = Enum.Material.Neon
+		warning.Parent = objects
+		local rock = part("Meteor", Vector3.new(5, 5, 5), Vector3.new(x, 45, z), Color3.fromRGB(255, 105, 25))
+		rock.Shape = Enum.PartType.Ball
+		rock.Material = Enum.Material.Neon
+		rock.CanCollide = false
+		rock.CanTouch = false
+		rock.Parent = objects
+		local fall = TweenService:Create(rock, TweenInfo.new(0.8, Enum.EasingStyle.Linear), {Position = Vector3.new(x, 5, z)})
+		fall:Play()
+		fall.Completed:Wait()
+		eachPlayer(function(_, humanoid, root)
+			if inArena(root) and (root.Position - Vector3.new(x, 5, z)).Magnitude <= 8 then
+				humanoid:TakeDamage(35)
+			end
+		end)
+		warning:Destroy()
+		rock:Destroy()
+	end
+
+	local ok, err = pcall(function()
+		if name == "Lava Floor" then
+			floor.Color = Color3.fromRGB(255, 65, 0)
+			floor.Material = Enum.Material.Neon
+			for _, pos in {Vector3.new(-16, 4, -16), Vector3.new(16, 4, 16), Vector3.new(-16, 4, 16), Vector3.new(16, 4, -16)} do
+				local safe = part("SafePlatform", Vector3.new(9, 3, 9), pos, Color3.fromRGB(40, 180, 100))
+				safe.Parent = objects
+			end
+		elseif name == "Low Gravity" then
+			Workspace.Gravity = 65
+		elseif name == "Blackout" then
+			Lighting.ClockTime = 0
+			Lighting.Brightness = 0
+			Lighting.Ambient = Color3.fromRGB(12, 12, 18)
+			Lighting.OutdoorAmbient = Color3.fromRGB(12, 12, 18)
+		end
+
+		local deadline = time() + DURATION
+		local nextMeteor = 0
+		local nextDamage = time() + 3
+		local lastShown = -1
+		while time() < deadline do
+			local remaining = math.ceil(deadline - time())
+			if remaining ~= lastShown then
+				showStatus(name .. " | " .. remaining .. "s")
+				lastShown = remaining
+			end
+			if name == "Super Speed" then
+				eachPlayer(function(_, humanoid, root)
+					if inArena(root) then
+						if speeds[humanoid] == nil then speeds[humanoid] = humanoid.WalkSpeed end
+						humanoid.WalkSpeed = 32
+					elseif speeds[humanoid] ~= nil then
+						humanoid.WalkSpeed = speeds[humanoid]
+						speeds[humanoid] = nil
+					end
+				end)
+			elseif name == "Lava Floor" and time() >= nextDamage then
+				nextDamage = time() + 1
+				eachPlayer(function(_, humanoid, root)
+					local params = RaycastParams.new()
+					params.FilterType = Enum.RaycastFilterType.Exclude
+					params.FilterDescendantsInstances = {root.Parent}
+					local hit = Workspace:Raycast(root.Position, Vector3.new(0, -8, 0), params)
+					if inArena(root) and hit and hit.Instance == floor and humanoid.FloorMaterial ~= Enum.Material.Air then
+						humanoid:TakeDamage(15)
+					end
+				end)
+			elseif name == "Meteor Shower" and time() >= nextMeteor and remaining > 1 then
+				nextMeteor = time() + 1.3
+				meteor()
+			end
+			task.wait(0.1)
+		end
+	end)
+
+	-- Restore all changed state even if an event fails.
+	Workspace.Gravity = oldGravity
+	floor.Color, floor.Material = oldColor, oldMaterial
+	Lighting.ClockTime, Lighting.Brightness = oldClock, oldBrightness
+	Lighting.Ambient, Lighting.OutdoorAmbient = oldAmbient, oldOutdoor
+	for humanoid, speed in pairs(speeds) do
+		if humanoid.Parent then humanoid.WalkSpeed = speed end
+	end
+	objects:Destroy()
+	if not ok then warn("[Don't Press It] Event error: " .. tostring(err)) end
+end
+
 prompt.Triggered:Connect(function(player)
-	if busy then return end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if busy or not root or not humanoid or humanoid.Health <= 0 or (root.Position - button.Position).Magnitude > 13 then return end
 	busy = true
 	prompt.Enabled = false
 	count += 1
-	label.Text = "Ditekan " .. count .. " kali!"
-	print("[Don't Press It] " .. player.Name .. " menekan tombol.")
-	local down = TweenService:Create(button, TweenInfo.new(0.15), {Position = home - Vector3.new(0, 0.35, 0), Color = Color3.fromRGB(120, 15, 20)})
-	down:Play()
-	down.Completed:Wait()
-	task.wait(0.5)
-	local up = TweenService:Create(button, TweenInfo.new(0.15), {Position = home, Color = Color3.fromRGB(235, 35, 45)})
-	up:Play()
-	up.Completed:Wait()
-	task.wait(1)
-	label.Text = "DON'T PRESS IT"
+	local choices = {}
+	for _, name in events do
+		if name ~= lastEvent then table.insert(choices, name) end
+	end
+	local name = choices[rng:NextInteger(1, #choices)]
+	lastEvent = name
+	print("[Don't Press It] " .. player.Name .. " | Event: " .. name .. " | #" .. count)
+	local ok, err = pcall(function()
+		local down = TweenService:Create(button, TweenInfo.new(0.15), {Position = home - Vector3.new(0, 0.35, 0), Color = Color3.fromRGB(120, 15, 20)})
+		down:Play()
+		down.Completed:Wait()
+		runEvent(name)
+	end)
+	if not ok then warn("[Don't Press It] " .. tostring(err)) end
+	button.Position = home
+	button.Color = red
+	showStatus("Event selesai!")
+	task.wait(2)
+	showStatus("DON'T PRESS IT")
 	busy = false
 	prompt.Enabled = true
 end)
