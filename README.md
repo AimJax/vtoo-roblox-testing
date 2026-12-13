@@ -1,6 +1,6 @@
 # DON'T PRESS IT
 
-Roblox v0.6 — Chaos Update.
+Roblox v0.7 — Visual & UI.
 
 ## Instalasi manual
 1. Stop testing (Shift+F5).
@@ -11,7 +11,7 @@ Roblox v0.6 — Chaos Update.
 
 HUD Coins/Wins dan leaderboard v0.4.1 dipertahankan. Jika DataStore tidak dapat diakses, hadiah dan item hanya berlaku selama sesi. Untuk menguji penyimpanan gunakan experience testing privat yang sudah dipublikasikan dan aktifkan Studio Access to API Services di Security; jangan gunakan data produksi.
 
-V0.4.1 telah dikonfirmasi dari screenshot pengguna: 25 Coins dan 1 Win, DataStore belum diizinkan. V0.6 belum diuji di Roblox Studio, multiplayer maupun DataStore nyata. Aura berupa Highlight berwarna, tanpa keuntungan gameplay. GitHub tidak sinkron otomatis dengan Studio.
+V0.4.1 telah dikonfirmasi dari screenshot pengguna: 25 Coins dan 1 Win, DataStore belum diizinkan. V0.7 belum diuji di Roblox Studio, multiplayer maupun DataStore nyata. Aura berupa Highlight berwarna, tanpa keuntungan gameplay. GitHub tidak sinkron otomatis dengan Studio.
 
 
 ## v0.6 — Chaos Update
@@ -19,3 +19,11 @@ V0.4.1 telah dikonfirmasi dari screenshot pengguna: 25 Coins dan 1 Win, DataStor
 - Event 15 detik, petunjuk HUD untuk event baru, cleanup objek sementara dan reset properti lantai.
 - Shop, Coins/Wins, ronde dan DataStore fallback dipertahankan.
 - V0.6 belum diuji di Studio, multiplayer atau DataStore nyata. Pengguna melaporkan selesai tahap sebelumnya; penyimpanan permanen belum diverifikasi.
+
+
+## v0.7 — Visual & UI
+- Tema sci-fi neon: frame arena, lampu tepi, menara sudut, pencahayaan tombol, lobby dan display shop.
+- Dekorasi tidak memiliki collision, touch, atau raycast query agar tidak mengganggu event.
+- HUD dengan sudut membulat, stroke, padding dan batas ukuran teks. Label tombol tidak lagi menduplikasi countdown.
+- Sepuluh event, ronde, shop, hadiah dan fallback DataStore dipertahankan.
+- V0.7 belum diuji di Roblox Studio; visual, mobile, multiplayer dan penyimpanan perlu pengujian.
