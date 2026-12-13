@@ -1,4 +1,4 @@
--- DON'T PRESS IT v0.8
+-- DON'T PRESS IT v0.9
 -- Letakkan Script ini di ServerScriptService, lalu tekan Play.
 local Workspace = game:GetService("Workspace")
 local TweenService = game:GetService("TweenService")
@@ -54,6 +54,9 @@ if available then store = result else warn("[Don't Press It] DataStore unavailab
 local WIN_COINS = 25
 local profiles = {}
 local closing = false
+local RunService = game:GetService("RunService")
+-- Set true only in a separate published test experience.
+local STUDIO_PERSISTENCE = false
 
 local catalog = {
 	Blue = {Name = "Blue Aura", Price = 50, Color = Color3.fromRGB(55, 155, 255)},
@@ -106,7 +109,7 @@ local function loadPlayer(player)
 	profile.coinsValue = coins
 	profile.winsValue = wins
 	local ok, data
-	for attempt = 1, (store and 3 or 0) do
+	for attempt = 1, (store and (not RunService:IsStudio() or STUDIO_PERSISTENCE) and 3 or 0) do
 		ok, data = pcall(function() return store:GetAsync("player_" .. player.UserId) end)
 		if ok or player.Parent ~= Players or closing or string.find(tostring(data), "StudioAccessToApisNotAllowed", 1, true) then break end
 		task.wait(attempt)
@@ -120,7 +123,11 @@ local function loadPlayer(player)
 		profile.equipped = type(data.Equipped) == "string" and profile.owned[data.Equipped] == true and catalog[data.Equipped] and data.Equipped or ""
 		profile.persistent = true
 	else
-		warn("[Don't Press It] Data load failed; session-only rewards for " .. player.Name)
+		if RunService:IsStudio() and not STUDIO_PERSISTENCE then
+			print("[Don't Press It] Studio test mode: session-only data")
+		else
+			warn("[Don't Press It] Data load failed; session-only rewards for " .. player.Name)
+		end
 	end
 	profile.ready = true
 	applyAura(player)
@@ -170,13 +177,14 @@ end
 local function shopAction(player, id)
 	local p = profiles[player]
 	local item = catalog[id]
-	if closing or not p or not p.ready or not item or p.shopping then return "Tunggu sebentar..." end
+	if closing or not p or not p.ready or not item or p.shopping or player.Parent ~= Players then return "Tunggu sebentar..." end
 	p.shopping = true
 	local function finish(message)
 		p.shopping = false
 		return message
 	end
 	local wasOwned = p.owned[id] == true
+	if not p.persistent and not RunService:IsStudio() then return finish("Penyimpanan offline. Toko sementara ditutup.") end
 	local equip = p.equipped == id and "" or id
 	if p.persistent then
 		savePlayer(player)
@@ -316,6 +324,8 @@ local prompt = Instance.new("ProximityPrompt")
 prompt.ActionText = "Tekan"
 prompt.ObjectText = "Tombol Merah"
 prompt.KeyboardKeyCode = Enum.KeyCode.E
+prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
+prompt.ClickablePrompt = true
 prompt.MaxActivationDistance = 10
 prompt.RequiresLineOfSight = false
 prompt.Parent = button
@@ -356,7 +366,7 @@ local events = {"Lava Floor", "Meteor Shower", "Low Gravity", "Super Speed", "Bl
 
 local function inArena(root)
 	local p = root.Position
-	return math.abs(p.X) <= 40 and math.abs(p.Z) <= 40 and p.Y >= 0
+	return math.abs(p.X) <= 40 and math.abs(p.Z) <= 40 and p.Y >= 0 and p.Y <= 52
 end
 
 -- High transparent walls keep normal movement inside the arena.
@@ -375,6 +385,13 @@ spawn.Duration = 0
 lobby.Material = Enum.Material.SmoothPlastic
 lobby.Color = Color3.fromRGB(32, 46, 66)
 spawn.Transparency = 1
+spawn.CanCollide = false
+for _, side in {-1, 1} do
+	local a = part("LobbyBoundary", Vector3.new(36, 12, 1), Vector3.new(0, 8.5, 75 + side * 18), cyan)
+	a.Transparency = 1
+	local b = part("LobbyBoundary", Vector3.new(1, 12, 36), Vector3.new(side * 18, 8.5, 75), cyan)
+	b.Transparency = 1
+end
 for _, side in {-1, 1} do
 	decor("LobbyEdge", Vector3.new(36, 0.12, 0.5), Vector3.new(0, 2.57, 75 + side * 17.5), cyan, true)
 	decor("LobbyEdge", Vector3.new(0.5, 0.12, 36), Vector3.new(side * 17.5, 2.57, 75), cyan, true)
@@ -445,6 +462,9 @@ for index, id in {"Blue", "Fire", "Gold"} do
 	sign(stand, item.Name .. " | " .. item.Price .. " Coins", 3)
 	local action = Instance.new("ProximityPrompt")
 	action.ActionText = "Beli / Pakai / Lepas"
+	action.KeyboardKeyCode = Enum.KeyCode.E
+	action.GamepadKeyCode = Enum.KeyCode.ButtonX
+	action.ClickablePrompt = true
 	action.ObjectText = item.Name
 	action.MaxActivationDistance = 7
 	action.RequiresLineOfSight = false
@@ -453,7 +473,10 @@ for index, id in {"Blue", "Fire", "Gold"} do
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local h = character and character:FindFirstChildOfClass("Humanoid")
-		if not root or not h or h.Health <= 0 or (root.Position - stand.Position).Magnitude > 10 or participants[player] then return end
+		if not root or not h or h.Health <= 0 or (root.Position - stand.Position).Magnitude > 9 or participants[player] then return end
+		local p = profiles[player]
+		if not p or (p.nextShop and time() < p.nextShop) then return end
+		p.nextShop = time() + 0.8
 		local message = shopAction(player, id)
 		shopFeedback(player, message)
 		if string.find(message, "dibeli!", 1, true) or string.find(message, "dipakai!", 1, true) or message == "Aura dilepas!" then
@@ -471,7 +494,7 @@ end
 
 local function alive(player)
 	local original = participants[player]
-	if not original or player.Character ~= original then return false end
+	if player.Parent ~= Players or not original or player.Character ~= original then return false end
 	local h = original:FindFirstChildOfClass("Humanoid")
 	local root = original:FindFirstChild("HumanoidRootPart")
 	return h ~= nil and h.Health > 0 and root ~= nil and inArena(root)
@@ -522,7 +545,8 @@ local function showStatus(message)
 				banner.Name = "Banner"
 				banner.AnchorPoint = Vector2.new(0.5, 0)
 				banner.Position = UDim2.new(0.5, 0, 0, 12)
-				banner.Size = UDim2.new(0.76, 0, 0, 48)
+				banner.Size = UDim2.new(0.86, 0, 0, 54)
+				banner.TextWrapped = true
 				banner.BackgroundColor3 = Color3.fromRGB(25, 28, 35)
 				banner.BackgroundTransparency = 0.15
 				banner.TextColor3 = Color3.new(1, 1, 1)
@@ -537,8 +561,8 @@ local function showStatus(message)
 			if not wallet then
 				wallet = Instance.new("TextLabel")
 				wallet.Name = "Wallet"
-				wallet.Position = UDim2.new(0.02, 0, 0, 72)
-				wallet.Size = UDim2.new(0.42, 0, 0, 38)
+				wallet.Position = UDim2.new(0.02, 0, 0, 78)
+				wallet.Size = UDim2.new(0.56, 0, 0, 38)
 				wallet.BackgroundColor3 = Color3.fromRGB(25, 28, 35)
 				wallet.TextColor3 = Color3.fromRGB(255, 218, 100)
 				wallet.Font = Enum.Font.GothamBold
@@ -548,7 +572,7 @@ local function showStatus(message)
 			end
 			local p = profiles[player]
 			if p and p.ready then
-				wallet.Text = "Coins: " .. p.coinsValue.Value .. " | Wins: " .. p.winsValue.Value
+				wallet.Text = "Coins: " .. p.coinsValue.Value .. " | Wins: " .. p.winsValue.Value .. (p.persistent and "" or " | Sesi")
 			else
 				wallet.Text = "Memuat data..."
 			end
@@ -653,7 +677,7 @@ local function runEvent(name)
 		local lastShown = -1
 		while time() < deadline do
 			checkEliminations()
-			if next(participants) == nil then break end
+			if closing or next(participants) == nil then break end
 			local remaining = math.ceil(deadline - time())
 			if remaining ~= lastShown then
 				local tips = {["Laser Sweep"] = "Lompat!", ["Safe Zone"] = "Masuk lingkaran hijau!", ["Ice Floor"] = "Lantai licin!", ["Poison Rain"] = "Hindari tanda ungu!", ["Shockwave"] = "Lompat saat gelombang lewat!"}
@@ -756,7 +780,7 @@ local function runEvent(name)
 	end
 	objects:Destroy()
 	if not ok then warn("[Don't Press It] Event error: " .. tostring(err)) end
-	return ok
+	return ok and not closing
 end
 
 -- A round consists of a preparation period, one event, and results.
@@ -820,7 +844,7 @@ local function chooseEvent()
 	return name
 end
 
-while true do
+while not closing do
 	roundActive = false
 	busy = true
 	prompt.Enabled = false
@@ -844,7 +868,7 @@ while true do
 	while not requested and time() < waitUntil do
 		checkEliminations()
 		if next(participants) == nil then break end
-		showStatus("Ronde " .. roundNumber .. " | Tekan E | " .. math.max(0, math.ceil(waitUntil - time())) .. "s")
+		showStatus("Ronde " .. roundNumber .. " | Tekan tombol | " .. math.max(0, math.ceil(waitUntil - time())) .. "s")
 		task.wait(0.2)
 	end
 	busy = true
@@ -866,7 +890,7 @@ while true do
 	button.Position = home
 	button.Color = red
 	local winners = {}
-	if success then
+	if success and not closing then
 		for player in pairs(participants) do
 			if alive(player) then
 				table.insert(winners, player.DisplayName)
