@@ -1,4 +1,4 @@
--- DON'T PRESS IT v0.6
+-- DON'T PRESS IT v0.7
 -- Letakkan Script ini di ServerScriptService, lalu tekan Play.
 local Workspace = game:GetService("Workspace")
 local TweenService = game:GetService("TweenService")
@@ -236,10 +236,36 @@ local function part(name, size, position, color)
 	return p
 end
 
-local floor = part("Floor", Vector3.new(80, 1, 80), Vector3.new(0, 2, 0), Color3.fromRGB(75, 80, 90))
+local floor = part("Floor", Vector3.new(80, 1, 80), Vector3.new(0, 2, 0), Color3.fromRGB(40, 46, 60))
+floor.Material = Enum.Material.SmoothPlastic
+local function decor(name, size, pos, color, neon)
+	local p = part(name, size, pos, color)
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.Material = neon and Enum.Material.Neon or Enum.Material.Metal
+	return p
+end
+local cyan = Color3.fromRGB(35, 200, 255)
+local metal = Color3.fromRGB(24, 30, 43)
+for _, side in {-1, 1} do
+	decor("ArenaFrame", Vector3.new(82, 4, 2), Vector3.new(0, 0, side * 40), metal)
+	decor("ArenaFrame", Vector3.new(2, 4, 80), Vector3.new(side * 40, 0, 0), metal)
+	decor("EdgeLight", Vector3.new(80, 0.12, 0.5), Vector3.new(0, 2.57, side * 39), cyan, true)
+	decor("EdgeLight", Vector3.new(0.5, 0.12, 80), Vector3.new(side * 39, 2.57, 0), cyan, true)
+	for _, z in {-39, 39} do
+		decor("CornerTower", Vector3.new(2, 12, 2), Vector3.new(side * 39, 8, z), metal)
+		decor("TowerLight", Vector3.new(2.1, 0.6, 2.1), Vector3.new(side * 39, 14, z), cyan, true)
+	end
+end
 part("Pedestal", Vector3.new(5, 2, 5), Vector3.new(0, 3.5, 0), Color3.fromRGB(35, 35, 40))
 local button = part("RedButton", Vector3.new(4, 1, 4), Vector3.new(0, 5, 0), Color3.fromRGB(235, 35, 45))
 button.Material = Enum.Material.Neon
+local buttonLight = Instance.new("PointLight")
+buttonLight.Color = button.Color
+buttonLight.Range = 10
+buttonLight.Brightness = 1.5
+buttonLight.Parent = button
 local spawn = Instance.new("SpawnLocation")
 spawn.Name = "ArenaSpawn"
 spawn.Size = Vector3.new(6, 1, 6)
@@ -260,6 +286,7 @@ local gui = Instance.new("BillboardGui")
 gui.Size = UDim2.fromOffset(280, 65)
 gui.StudsOffset = Vector3.new(0, 3, 0)
 gui.AlwaysOnTop = true
+gui.MaxDistance = 35
 gui.Adornee = button
 gui.Parent = button
 local label = Instance.new("TextLabel")
@@ -302,11 +329,35 @@ for _, wall in {
 	{Vector3.new(1, 50, 80), Vector3.new(40.5, 27.5, 0)}
 } do
 	local boundary = part("ArenaBoundary", wall[1], wall[2], Color3.fromRGB(100, 140, 180))
-	boundary.Transparency = 0.8
+	boundary.Transparency = 0.94
 end
 local lobby = part("WaitingPlatform", Vector3.new(36, 1, 36), Vector3.new(0, 2, 75), Color3.fromRGB(65, 100, 140))
 spawn.Position = Vector3.new(0, 3, 75)
 spawn.Duration = 0
+lobby.Material = Enum.Material.SmoothPlastic
+lobby.Color = Color3.fromRGB(32, 46, 66)
+spawn.Transparency = 1
+for _, side in {-1, 1} do
+	decor("LobbyEdge", Vector3.new(36, 0.12, 0.5), Vector3.new(0, 2.57, 75 + side * 17.5), cyan, true)
+	decor("LobbyEdge", Vector3.new(0.5, 0.12, 36), Vector3.new(side * 17.5, 2.57, 75), cyan, true)
+end
+for _, x in {-10, 0, 10} do
+	decor("DisplayBase", Vector3.new(7, 0.25, 7), Vector3.new(x, 2.65, 84), metal)
+end
+local lobbyTitle = decor("LobbyTitle", Vector3.new(25, 4, 1), Vector3.new(0, 8, 58), metal)
+local titleGui = Instance.new("BillboardGui")
+titleGui.Size = UDim2.fromOffset(300, 65)
+titleGui.MaxDistance = 65
+titleGui.AlwaysOnTop = true
+titleGui.Parent = lobbyTitle
+local titleText = Instance.new("TextLabel")
+titleText.Size = UDim2.fromScale(1, 1)
+titleText.BackgroundTransparency = 1
+titleText.Text = "DON'T PRESS IT | LOBBY"
+titleText.TextColor3 = cyan
+titleText.Font = Enum.Font.GothamBold
+titleText.TextScaled = true
+titleText.Parent = titleGui
 
 -- Physical shop: no additional LocalScript required.
 local shopSign = part("ShopSign", Vector3.new(20, 3, 1), Vector3.new(0, 8, 87), Color3.fromRGB(32, 38, 48))
@@ -315,6 +366,7 @@ local function sign(object, message, offset)
 	board.Size = UDim2.fromOffset(220, 65)
 	board.StudsOffset = Vector3.new(0, offset, 0)
 	board.AlwaysOnTop = true
+	board.MaxDistance = 55
 	board.Parent = object
 	local text = Instance.new("TextLabel")
 	text.Size = UDim2.fromScale(1, 1)
@@ -387,8 +439,28 @@ local function eachPlayer(callback)
 	end
 end
 
+local function styleHud(object, accent, maxSize)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 10)
+	corner.Parent = object
+	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Color = accent
+	stroke.Transparency = 0.35
+	stroke.Thickness = 1.5
+	stroke.Parent = object
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, 10)
+	padding.PaddingRight = UDim.new(0, 10)
+	padding.Parent = object
+	local constraint = Instance.new("UITextSizeConstraint")
+	constraint.MaxTextSize = maxSize
+	constraint.MinTextSize = 10
+	constraint.Parent = object
+end
+
 local function showStatus(message)
-	label.Text = message
+	label.Text = roundActive and "DON\'T PRESS IT" or "STANDBY"
 	for _, player in Players:GetPlayers() do
 		local pg = player:FindFirstChildOfClass("PlayerGui")
 		if pg then
@@ -400,13 +472,14 @@ local function showStatus(message)
 				local banner = Instance.new("TextLabel")
 				banner.Name = "Banner"
 				banner.AnchorPoint = Vector2.new(0.5, 0)
-				banner.Position = UDim2.fromScale(0.5, 0.12)
-				banner.Size = UDim2.fromScale(0.65, 0.07)
+				banner.Position = UDim2.new(0.5, 0, 0, 12)
+				banner.Size = UDim2.new(0.76, 0, 0, 48)
 				banner.BackgroundColor3 = Color3.fromRGB(25, 28, 35)
 				banner.BackgroundTransparency = 0.15
 				banner.TextColor3 = Color3.new(1, 1, 1)
 				banner.TextScaled = true
 				banner.Font = Enum.Font.GothamBold
+				styleHud(banner, cyan, 22)
 				banner.Parent = screen
 				screen.Parent = pg
 			end
@@ -415,12 +488,13 @@ local function showStatus(message)
 			if not wallet then
 				wallet = Instance.new("TextLabel")
 				wallet.Name = "Wallet"
-				wallet.Position = UDim2.fromScale(0.02, 0.23)
-				wallet.Size = UDim2.fromScale(0.32, 0.07)
+				wallet.Position = UDim2.new(0.02, 0, 0, 72)
+				wallet.Size = UDim2.new(0.42, 0, 0, 38)
 				wallet.BackgroundColor3 = Color3.fromRGB(25, 28, 35)
 				wallet.TextColor3 = Color3.fromRGB(255, 218, 100)
 				wallet.Font = Enum.Font.GothamBold
 				wallet.TextScaled = true
+				styleHud(wallet, Color3.fromRGB(255, 218, 100), 18)
 				wallet.Parent = screen
 			end
 			local p = profiles[player]
