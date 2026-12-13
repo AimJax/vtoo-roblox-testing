@@ -1,4 +1,4 @@
--- DON'T PRESS IT v0.5
+-- DON'T PRESS IT v0.6
 -- Letakkan Script ini di ServerScriptService, lalu tekan Play.
 local Workspace = game:GetService("Workspace")
 local TweenService = game:GetService("TweenService")
@@ -287,7 +287,7 @@ local count = 0
 local lastEvent
 local home = button.Position
 local red = button.Color
-local events = {"Lava Floor", "Meteor Shower", "Low Gravity", "Super Speed", "Blackout"}
+local events = {"Lava Floor", "Meteor Shower", "Low Gravity", "Super Speed", "Blackout", "Laser Sweep", "Safe Zone", "Ice Floor", "Poison Rain", "Shockwave"}
 
 local function inArena(root)
 	local p = root.Position
@@ -440,6 +440,15 @@ local function runEvent(name)
 	local oldClock, oldBrightness = Lighting.ClockTime, Lighting.Brightness
 	local oldAmbient, oldOutdoor = Lighting.Ambient, Lighting.OutdoorAmbient
 	local speeds = {}
+	local oldPhysics = floor.CustomPhysicalProperties
+	local laser, zone
+	local zoneCenter
+	local rain = {}
+	local wave
+	local nextWave = 0
+	local waveStart = 0
+	local hitWave = {}
+	local nextHazard = 0
 	local objects = Instance.new("Folder")
 	objects.Name = "EventObjects"
 	objects.Parent = arena
@@ -477,6 +486,34 @@ local function runEvent(name)
 				local safe = part("SafePlatform", Vector3.new(9, 3, 9), pos, Color3.fromRGB(40, 180, 100))
 				safe.Parent = objects
 			end
+		elseif name == "Laser Sweep" then
+			laser = part("SweepLaser", Vector3.new(78, 1, 1.5), Vector3.new(0, 3.5, -39), Color3.fromRGB(255, 35, 50))
+			laser.Material = Enum.Material.Neon
+			laser.CanCollide = false
+			laser.CanTouch = false
+			laser.Parent = objects
+		elseif name == "Safe Zone" then
+			zoneCenter = Vector3.new(rng:NextNumber(-20, 20), 2.6, rng:NextNumber(-20, 20))
+			zone = part("SafeZone", Vector3.new(0.2, 22, 22), zoneCenter, Color3.fromRGB(50, 255, 120))
+			zone.Shape = Enum.PartType.Cylinder
+			zone.CFrame = CFrame.new(zoneCenter) * CFrame.Angles(0, 0, math.pi / 2)
+			zone.Material = Enum.Material.Neon
+			zone.CanCollide = false
+			zone.CanTouch = false
+			zone.Parent = objects
+		elseif name == "Ice Floor" then
+			floor.Color = Color3.fromRGB(140, 215, 255)
+			floor.Material = Enum.Material.Ice
+			floor.CustomPhysicalProperties = PhysicalProperties.new(0.7, 0.01, 0, 100, 1)
+		elseif name == "Shockwave" then
+			wave = part("ShockwaveRing", Vector3.new(0.2, 1, 1), Vector3.new(0, 2.8, 0), Color3.fromRGB(255, 160, 35))
+			wave.Shape = Enum.PartType.Cylinder
+			wave.CFrame = CFrame.new(0, 2.8, 0) * CFrame.Angles(0, 0, math.pi / 2)
+			wave.Material = Enum.Material.Neon
+			wave.Transparency = 0.65
+			wave.CanCollide = false
+			wave.CanTouch = false
+			wave.Parent = objects
 		elseif name == "Low Gravity" then
 			Workspace.Gravity = 65
 		elseif name == "Blackout" then
@@ -486,7 +523,8 @@ local function runEvent(name)
 			Lighting.OutdoorAmbient = Color3.fromRGB(12, 12, 18)
 		end
 
-		local deadline = time() + DURATION
+		local started = time()
+		local deadline = started + DURATION
 		local nextMeteor = 0
 		local nextDamage = time() + 3
 		local lastShown = -1
@@ -495,10 +533,67 @@ local function runEvent(name)
 			if next(participants) == nil then break end
 			local remaining = math.ceil(deadline - time())
 			if remaining ~= lastShown then
-				showStatus(name .. " | " .. remaining .. "s")
+				local tips = {["Laser Sweep"] = "Lompat!", ["Safe Zone"] = "Masuk lingkaran hijau!", ["Ice Floor"] = "Lantai licin!", ["Poison Rain"] = "Hindari tanda ungu!", ["Shockwave"] = "Lompat saat gelombang lewat!"}
+				showStatus(name .. " | " .. remaining .. "s" .. (tips[name] and (" | " .. tips[name]) or ""))
 				lastShown = remaining
 			end
-			if name == "Super Speed" then
+			if name == "Laser Sweep" then
+				local elapsed = time() - started
+				local z = -39 + 78 * (1 - math.abs((elapsed % 8) / 4 - 1))
+				laser.Position = Vector3.new(0, 3.5, z)
+				if time() >= nextHazard then
+					nextHazard = time() + 0.25
+					eachPlayer(function(_, h, root)
+						if math.abs(root.Position.Z - z) < 3 and root.Position.Y < 7 then h:TakeDamage(18) end
+					end)
+				end
+			elseif name == "Safe Zone" and time() >= nextDamage then
+				nextDamage = time() + 1
+				eachPlayer(function(_, h, root)
+					local delta = root.Position - zoneCenter
+					if Vector2.new(delta.X, delta.Z).Magnitude > 11 then h:TakeDamage(15) end
+				end)
+			elseif name == "Poison Rain" then
+				if time() >= nextHazard and remaining > 2 then
+					nextHazard = time() + 1.2
+					for i = 1, 4 do
+						local pos = Vector3.new(rng:NextNumber(-34, 34), 2.65, rng:NextNumber(-34, 34))
+						local mark = part("PoisonWarning", Vector3.new(10, 0.15, 10), pos, Color3.fromRGB(165, 65, 235))
+						mark.Material = Enum.Material.Neon
+						mark.Transparency = 0.3
+						mark.CanCollide = false
+						mark.CanTouch = false
+						mark.Parent = objects
+						table.insert(rain, {Part = mark, At = time() + 1, Pos = pos})
+					end
+				end
+				for i = #rain, 1, -1 do
+					local drop = rain[i]
+					if time() >= drop.At then
+						eachPlayer(function(_, h, root)
+							local delta = root.Position - drop.Pos
+							if math.abs(delta.X) <= 5 and math.abs(delta.Z) <= 5 then h:TakeDamage(25) end
+						end)
+						drop.Part:Destroy()
+						table.remove(rain, i)
+					end
+				end
+			elseif name == "Shockwave" then
+				if time() >= nextWave then
+					nextWave = time() + 4
+					waveStart = time()
+					hitWave = {}
+				end
+				local radius = math.max(0.5, (time() - waveStart) * 16)
+				wave.Size = Vector3.new(0.2, radius * 2, radius * 2)
+				eachPlayer(function(player, h, root)
+					local distance = Vector2.new(root.Position.X, root.Position.Z).Magnitude
+					if not hitWave[player] and math.abs(distance - radius) <= 2.5 and root.Position.Y < 7 then
+						hitWave[player] = true
+						h:TakeDamage(35)
+					end
+				end)
+			elseif name == "Super Speed" then
 				eachPlayer(function(_, humanoid, root)
 					if inArena(root) then
 						if speeds[humanoid] == nil then speeds[humanoid] = humanoid.WalkSpeed end
@@ -530,6 +625,7 @@ local function runEvent(name)
 	-- Restore all changed state even if an event fails.
 	Workspace.Gravity = oldGravity
 	floor.Color, floor.Material = oldColor, oldMaterial
+	floor.CustomPhysicalProperties = oldPhysics
 	Lighting.ClockTime, Lighting.Brightness = oldClock, oldBrightness
 	Lighting.Ambient, Lighting.OutdoorAmbient = oldAmbient, oldOutdoor
 	for humanoid, speed in pairs(speeds) do
