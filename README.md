@@ -1,6 +1,6 @@
 # DON'T PRESS IT
 
-Roblox v0.5 — Shop & Cosmetics (merged onto v0.4.1).
+Roblox v0.6 — Chaos Update.
 
 ## Instalasi manual
 1. Stop testing (Shift+F5).
@@ -11,4 +11,11 @@ Roblox v0.5 — Shop & Cosmetics (merged onto v0.4.1).
 
 HUD Coins/Wins dan leaderboard v0.4.1 dipertahankan. Jika DataStore tidak dapat diakses, hadiah dan item hanya berlaku selama sesi. Untuk menguji penyimpanan gunakan experience testing privat yang sudah dipublikasikan dan aktifkan Studio Access to API Services di Security; jangan gunakan data produksi.
 
-V0.4.1 telah dikonfirmasi dari screenshot pengguna: 25 Coins dan 1 Win, DataStore belum diizinkan. V0.5 belum diuji di Roblox Studio, multiplayer maupun DataStore nyata. Aura berupa Highlight berwarna, tanpa keuntungan gameplay. GitHub tidak sinkron otomatis dengan Studio.
+V0.4.1 telah dikonfirmasi dari screenshot pengguna: 25 Coins dan 1 Win, DataStore belum diizinkan. V0.6 belum diuji di Roblox Studio, multiplayer maupun DataStore nyata. Aura berupa Highlight berwarna, tanpa keuntungan gameplay. GitHub tidak sinkron otomatis dengan Studio.
+
+
+## v0.6 — Chaos Update
+- Tambah Laser Sweep, Safe Zone, Ice Floor, Poison Rain, Shockwave; total 10 event.
+- Event 15 detik, petunjuk HUD untuk event baru, cleanup objek sementara dan reset properti lantai.
+- Shop, Coins/Wins, ronde dan DataStore fallback dipertahankan.
+- V0.6 belum diuji di Studio, multiplayer atau DataStore nyata. Pengguna melaporkan selesai tahap sebelumnya; penyimpanan permanen belum diverifikasi.
