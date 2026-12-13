@@ -1,9 +1,47 @@
--- DON'T PRESS IT v0.7
+-- DON'T PRESS IT v0.8
 -- Letakkan Script ini di ServerScriptService, lalu tekan Play.
 local Workspace = game:GetService("Workspace")
 local TweenService = game:GetService("TweenService")
 local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+
+-- Audio configuration. Music is optional until a permitted asset ID is supplied.
+local MUSIC_ID = ""
+local audioFolder = Instance.new("Folder")
+audioFolder.Name = "DontPressItAudio"
+audioFolder.Parent = SoundService
+local sounds = {}
+local function makeSound(name, asset, volume, pitch, looped)
+	local sound = Instance.new("Sound")
+	sound.Name = name
+	sound.SoundId = asset
+	sound.Volume = volume
+	sound.PlaybackSpeed = pitch
+	sound.Looped = looped == true
+	sound.Parent = audioFolder
+	sounds[name] = sound
+	return sound
+end
+local ping = "rbxassetid://12221990"
+makeSound("Button", ping, 0.45, 1.15)
+makeSound("Countdown", ping, 0.23, 1.5)
+makeSound("Start", ping, 0.55, 0.75)
+makeSound("Danger", ping, 0.45, 0.55)
+makeSound("Victory", ping, 0.55, 1.65)
+makeSound("Defeat", ping, 0.35, 0.6)
+makeSound("Shop", ping, 0.4, 1.3)
+local function playCue(name)
+	local sound = sounds[name]
+	if sound then
+		sound:Stop()
+		sound:Play()
+	end
+end
+if MUSIC_ID ~= "" then
+	local music = makeSound("Music", MUSIC_ID, 0.15, 1, true)
+	music:Play()
+end
 
 -- Player economy: session rewards and additive, idempotent persistence.
 local DataStoreService = game:GetService("DataStoreService")
@@ -416,7 +454,18 @@ for index, id in {"Blue", "Fire", "Gold"} do
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local h = character and character:FindFirstChildOfClass("Humanoid")
 		if not root or not h or h.Health <= 0 or (root.Position - stand.Position).Magnitude > 10 or participants[player] then return end
-		shopFeedback(player, shopAction(player, id))
+		local message = shopAction(player, id)
+		shopFeedback(player, message)
+		if string.find(message, "dibeli!", 1, true) or string.find(message, "dipakai!", 1, true) or message == "Aura dilepas!" then
+			-- Shop sound is scoped to the buyer's GUI.
+			local pg = player:FindFirstChildOfClass("PlayerGui")
+			local feedback = pg and pg:FindFirstChild("DontPressItShopMessage")
+			if feedback then
+				local sound = sounds.Shop:Clone()
+				sound.Parent = feedback
+				sound:Play()
+			end
+		end
 	end)
 end
 
@@ -717,6 +766,7 @@ prompt.Triggered:Connect(function(player)
 	busy = true
 	prompt.Enabled = false
 	requested = true
+	playCue("Button")
 	print("[Don't Press It] " .. player.Name .. " started round " .. roundNumber)
 end)
 
@@ -776,6 +826,7 @@ while true do
 	prompt.Enabled = false
 	for seconds = INTERMISSION, 1, -1 do
 		showStatus("Ronde berikutnya: " .. seconds .. "s")
+		if seconds <= 3 then playCue("Countdown") end
 		task.wait(1)
 	end
 	if preparePlayers() == 0 then
@@ -784,6 +835,7 @@ while true do
 		continue
 	end
 	roundNumber += 1
+	playCue("Start")
 	roundActive = true
 	requested = false
 	busy = false
@@ -806,6 +858,7 @@ while true do
 		down:Play()
 		down.Completed:Wait()
 		print("[Don't Press It] Round " .. roundNumber .. " | " .. name)
+		playCue("Danger")
 		success = runEvent(name)
 	end
 	checkEliminations()
@@ -827,7 +880,9 @@ while true do
 		showStatus("Ronde dibatalkan")
 	elseif #winners == 0 then
 		showStatus("Tidak ada pemenang!")
+		playCue("Defeat")
 	else
+		playCue("Victory")
 		showStatus("Pemenang (" .. #winners .. "): " .. table.concat(winners, ", ") .. " | +25 Coins")
 	end
 	print("[Don't Press It] Round " .. roundNumber .. " | Winners: " .. table.concat(winners, ", "))
