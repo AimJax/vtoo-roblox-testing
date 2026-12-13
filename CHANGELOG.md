@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.4
+- Hadiah setiap pemenang: 25 Coins dan 1 Win, server-side.
+- Leaderstats bawaan Roblox, DataStore per UserId, autosave 60 detik, save saat keluar/shutdown, retry dan receipt sesi untuk menghindari duplikasi saat retry.
+- Jika load gagal, mode sesi saja tanpa menimpa data permanen.
+- V0.3 dilaporkan selesai pengguna; V0.4 belum diuji di Studio/multiplayer atau DataStore nyata.
+- Belum ada global leaderboard atau shop.
+
 ## v0.3
 - Ronde otomatis: lobby 10 detik, tombol 20 detik (auto-start saat timeout), event 15 detik, hasil 5 detik.
 - Teleport ke arena dan lobby, pembatas arena transparan, eliminasi berdasarkan karakter awal ronde, daftar pemenang.
