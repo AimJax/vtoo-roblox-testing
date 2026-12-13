@@ -1,4 +1,4 @@
--- DON'T PRESS IT v0.2
+-- DON'T PRESS IT v0.3
 -- Letakkan Script ini di ServerScriptService, lalu tekan Play.
 local Workspace = game:GetService("Workspace")
 local TweenService = game:GetService("TweenService")
@@ -59,7 +59,14 @@ label.Parent = gui
 -- Event state is owned by the server.
 local DURATION = 15
 local rng = Random.new()
-local busy = false
+local busy = true
+local participants = {}
+local roundActive = false
+local roundNumber = 0
+local INTERMISSION = 10
+local PRESS_WINDOW = 20
+local requested = false
+prompt.Enabled = false
 local count = 0
 local lastEvent
 local home = button.Position
@@ -71,12 +78,34 @@ local function inArena(root)
 	return math.abs(p.X) <= 40 and math.abs(p.Z) <= 40 and p.Y >= 0
 end
 
+-- High transparent walls keep normal movement inside the arena.
+for _, wall in {
+	{Vector3.new(82, 50, 1), Vector3.new(0, 27.5, -40.5)},
+	{Vector3.new(82, 50, 1), Vector3.new(0, 27.5, 40.5)},
+	{Vector3.new(1, 50, 80), Vector3.new(-40.5, 27.5, 0)},
+	{Vector3.new(1, 50, 80), Vector3.new(40.5, 27.5, 0)}
+} do
+	local boundary = part("ArenaBoundary", wall[1], wall[2], Color3.fromRGB(100, 140, 180))
+	boundary.Transparency = 0.8
+end
+local lobby = part("WaitingPlatform", Vector3.new(36, 1, 36), Vector3.new(0, 2, 75), Color3.fromRGB(65, 100, 140))
+spawn.Position = Vector3.new(0, 3, 75)
+spawn.Duration = 0
+
+local function alive(player)
+	local original = participants[player]
+	if not original or player.Character ~= original then return false end
+	local h = original:FindFirstChildOfClass("Humanoid")
+	local root = original:FindFirstChild("HumanoidRootPart")
+	return h ~= nil and h.Health > 0 and root ~= nil and inArena(root)
+end
+
 local function eachPlayer(callback)
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if humanoid and root and humanoid.Health > 0 then
+		if humanoid and root and humanoid.Health > 0 and alive(player) then
 			callback(player, humanoid, root)
 		end
 	end
@@ -110,6 +139,7 @@ local function showStatus(message)
 	end
 end
 
+local checkEliminations
 local function runEvent(name)
 	local oldGravity = Workspace.Gravity
 	local oldColor, oldMaterial = floor.Color, floor.Material
@@ -167,6 +197,8 @@ local function runEvent(name)
 		local nextDamage = time() + 3
 		local lastShown = -1
 		while time() < deadline do
+			checkEliminations()
+			if next(participants) == nil then break end
 			local remaining = math.ceil(deadline - time())
 			if remaining ~= lastShown then
 				showStatus(name .. " | " .. remaining .. "s")
@@ -211,34 +243,133 @@ local function runEvent(name)
 	end
 	objects:Destroy()
 	if not ok then warn("[Don't Press It] Event error: " .. tostring(err)) end
+	return ok
 end
 
+-- A round consists of a preparation period, one event, and results.
 prompt.Triggered:Connect(function(player)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	if busy or not root or not humanoid or humanoid.Health <= 0 or (root.Position - button.Position).Magnitude > 13 then return end
+	if busy or not roundActive or not alive(player) or not root or (root.Position - button.Position).Magnitude > 13 then return end
 	busy = true
 	prompt.Enabled = false
-	count += 1
+	requested = true
+	print("[Don't Press It] " .. player.Name .. " started round " .. roundNumber)
+end)
+
+local function moveCharacter(character, destination)
+	if character and character:FindFirstChild("HumanoidRootPart") then
+		character:PivotTo(CFrame.new(destination))
+		local root = character.HumanoidRootPart
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+	end
+end
+
+local function preparePlayers()
+	participants = {}
+	local index = 0
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local h = character and character:FindFirstChildOfClass("Humanoid")
+		if h and h.Health > 0 and character:FindFirstChild("HumanoidRootPart") then
+			index += 1
+			local angle = index * 2.399963
+			moveCharacter(character, Vector3.new(math.cos(angle) * 12, 7, math.sin(angle) * 12))
+			h.Health = h.MaxHealth
+			participants[player] = character
+		end
+	end
+	return index
+end
+
+checkEliminations = function()
+	for player, character in pairs(participants) do
+		if not alive(player) then
+			participants[player] = nil
+			if player.Character == character then
+				local h = character:FindFirstChildOfClass("Humanoid")
+				if h and h.Health > 0 then
+					moveCharacter(character, Vector3.new(0, 7, 75))
+				end
+			end
+		end
+	end
+end
+
+local function chooseEvent()
 	local choices = {}
 	for _, name in events do
 		if name ~= lastEvent then table.insert(choices, name) end
 	end
 	local name = choices[rng:NextInteger(1, #choices)]
 	lastEvent = name
-	print("[Don't Press It] " .. player.Name .. " | Event: " .. name .. " | #" .. count)
-	local ok, err = pcall(function()
+	return name
+end
+
+while true do
+	roundActive = false
+	busy = true
+	prompt.Enabled = false
+	for seconds = INTERMISSION, 1, -1 do
+		showStatus("Ronde berikutnya: " .. seconds .. "s")
+		task.wait(1)
+	end
+	if preparePlayers() == 0 then
+		showStatus("Menunggu pemain...")
+		task.wait(2)
+		continue
+	end
+	roundNumber += 1
+	roundActive = true
+	requested = false
+	busy = false
+	prompt.Enabled = true
+	local waitUntil = time() + PRESS_WINDOW
+	while not requested and time() < waitUntil do
+		checkEliminations()
+		if next(participants) == nil then break end
+		showStatus("Ronde " .. roundNumber .. " | Tekan E | " .. math.max(0, math.ceil(waitUntil - time())) .. "s")
+		task.wait(0.2)
+	end
+	busy = true
+	prompt.Enabled = false
+	checkEliminations()
+	local success = false
+	if next(participants) ~= nil then
+		count += 1
+		local name = chooseEvent()
 		local down = TweenService:Create(button, TweenInfo.new(0.15), {Position = home - Vector3.new(0, 0.35, 0), Color = Color3.fromRGB(120, 15, 20)})
 		down:Play()
 		down.Completed:Wait()
-		runEvent(name)
-	end)
-	if not ok then warn("[Don't Press It] " .. tostring(err)) end
+		print("[Don't Press It] Round " .. roundNumber .. " | " .. name)
+		success = runEvent(name)
+	end
+	checkEliminations()
+	roundActive = false
 	button.Position = home
 	button.Color = red
-	showStatus("Event selesai!")
-	task.wait(2)
-	showStatus("DON'T PRESS IT")
-	busy = false
-	prompt.Enabled = true
-end)
+	local winners = {}
+	if success then
+		for player in pairs(participants) do
+			if alive(player) then table.insert(winners, player.DisplayName) end
+		end
+	end
+	if not success and next(participants) ~= nil then
+		showStatus("Ronde dibatalkan")
+	elseif #winners == 0 then
+		showStatus("Tidak ada pemenang!")
+	else
+		showStatus("Pemenang (" .. #winners .. "): " .. table.concat(winners, ", "))
+	end
+	print("[Don't Press It] Round " .. roundNumber .. " | Winners: " .. table.concat(winners, ", "))
+	task.wait(5)
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local h = character and character:FindFirstChildOfClass("Humanoid")
+		if h and h.Health > 0 then
+			moveCharacter(character, Vector3.new(0, 7, 75))
+			h.Health = h.MaxHealth
+		end
+	end
+	participants = {}
+end
