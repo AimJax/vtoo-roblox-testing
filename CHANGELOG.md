@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.7 — Visual & UI
+- Tema sci-fi neon: frame arena, lampu tepi, menara sudut, pencahayaan tombol, lobby dan display shop.
+- Dekorasi tidak memiliki collision, touch, atau raycast query agar tidak mengganggu event.
+- HUD dengan sudut membulat, stroke, padding dan batas ukuran teks. Label tombol tidak lagi menduplikasi countdown.
+- Sepuluh event, ronde, shop, hadiah dan fallback DataStore dipertahankan.
+- V0.7 belum diuji di Roblox Studio; visual, mobile, multiplayer dan penyimpanan perlu pengujian.
+
 ## v0.6 — Chaos Update
 - Tambah Laser Sweep, Safe Zone, Ice Floor, Poison Rain, Shockwave; total 10 event.
 - Event 15 detik, petunjuk HUD untuk event baru, cleanup objek sementara dan reset properti lantai.
