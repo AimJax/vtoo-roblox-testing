@@ -1,4 +1,4 @@
--- DON'T PRESS IT v0.4
+-- DON'T PRESS IT v0.5
 -- Letakkan Script ini di ServerScriptService, lalu tekan Play.
 local Workspace = game:GetService("Workspace")
 local TweenService = game:GetService("TweenService")
@@ -12,6 +12,30 @@ local store = DataStoreService:GetDataStore("DontPressItPlayerData_v1")
 local WIN_COINS = 25
 local profiles = {}
 local closing = false
+local catalog = {
+	Blue = {Name = "Blue Aura", Price = 50, Color = Color3.fromRGB(55, 155, 255)},
+	Fire = {Name = "Fire Aura", Price = 100, Color = Color3.fromRGB(255, 90, 25)},
+	Gold = {Name = "Gold Aura", Price = 150, Color = Color3.fromRGB(255, 210, 55)}
+}
+
+local function applyAura(player)
+	local p = profiles[player]
+	local character = player.Character
+	if not p or not character then return end
+	local old = character:FindFirstChild("DontPressItAura")
+	if old then old:Destroy() end
+	local item = catalog[p.equipped]
+	if not item then return end
+	local aura = Instance.new("Highlight")
+	aura.Name = "DontPressItAura"
+	aura.Adornee = character
+	aura.FillColor = item.Color
+	aura.OutlineColor = item.Color
+	aura.FillTransparency = 0.82
+	aura.OutlineTransparency = 0.15
+	aura.DepthMode = Enum.HighlightDepthMode.Occluded
+	aura.Parent = character
+end
 
 local function amount(value)
 	if type(value) ~= "number" or value ~= value then return 0 end
@@ -22,6 +46,11 @@ local function loadPlayer(player)
 	if profiles[player] then return end
 	local profile = {ready = false, persistent = false, saving = false, coins = 0, wins = 0, savedCoins = 0, savedWins = 0, session = HttpService:GenerateGUID(false)}
 	profiles[player] = profile
+	profile.owned = {}
+	profile.equipped = ""
+	player.CharacterAdded:Connect(function()
+		task.defer(applyAura, player)
+	end)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	local wins = Instance.new("IntValue")
@@ -44,11 +73,14 @@ local function loadPlayer(player)
 		data = type(data) == "table" and data or {}
 		coins.Value = amount(data.Coins)
 		wins.Value = amount(data.Wins)
+		profile.owned = type(data.Owned) == "table" and data.Owned or {}
+		profile.equipped = type(data.Equipped) == "string" and profile.owned[data.Equipped] == true and catalog[data.Equipped] and data.Equipped or ""
 		profile.persistent = true
 	else
 		warn("[Don't Press It] Data load failed; session-only rewards for " .. player.Name)
 	end
 	profile.ready = true
+	applyAura(player)
 end
 
 local function savePlayer(player)
@@ -75,7 +107,8 @@ local function savePlayer(player)
 				local newCoins = amount(old.Coins) + math.max(0, targetCoins - amount(prior.Coins))
 				local newWins = amount(old.Wins) + math.max(0, targetWins - amount(prior.Wins))
 				sessions[p.session] = {Coins = targetCoins, Wins = targetWins, At = now}
-				return {Coins = amount(newCoins), Wins = amount(newWins), Sessions = sessions}
+				old.Coins, old.Wins, old.Sessions = amount(newCoins), amount(newWins), sessions
+				return old
 			end)
 		end)
 		if ok then break end
@@ -87,6 +120,62 @@ local function savePlayer(player)
 		warn("[Don't Press It] Save failed for " .. player.Name .. ": " .. tostring(err))
 	end
 	p.saving = false
+end
+
+-- Shop transactions are server-authoritative. Flush earned rewards before spending.
+local function shopAction(player, id)
+	local p = profiles[player]
+	local item = catalog[id]
+	if closing or not p or not p.ready or not item or p.shopping then return "Tunggu sebentar..." end
+	p.shopping = true
+	local function finish(message)
+		p.shopping = false
+		return message
+	end
+	local wasOwned = p.owned[id] == true
+	local equip = p.equipped == id and "" or id
+	if p.persistent then
+		savePlayer(player)
+		while p.saving do task.wait(0.1) end
+		if closing or player.Parent ~= Players or p.savedCoins ~= p.coins or p.savedWins ~= p.wins then
+			return finish("Data belum siap. Coba lagi.")
+		end
+		p.saving = true
+		local beforeCoins, beforeWins = p.savedCoins, p.savedWins
+		local ok, result = pcall(function()
+			return store:UpdateAsync("player_" .. player.UserId, function(old)
+				old = type(old) == "table" and old or {}
+				local owned = type(old.Owned) == "table" and old.Owned or {}
+				if owned[id] ~= true then
+					if amount(old.Coins) < item.Price then return old end
+					old.Coins = amount(old.Coins) - item.Price
+					owned[id] = true
+				end
+				old.Owned = owned
+				old.Equipped = equip
+				return old
+			end)
+		end)
+		if ok and type(result) == "table" then
+			p.owned = type(result.Owned) == "table" and result.Owned or {}
+			p.equipped = type(result.Equipped) == "string" and result.Equipped or ""
+			p.coinsValue.Value = amount(result.Coins) + (p.coins - beforeCoins)
+			p.winsValue.Value = amount(result.Wins) + (p.wins - beforeWins)
+		end
+		p.saving = false
+		if not ok or type(result) ~= "table" then return finish("Gagal menyimpan transaksi. Coba lagi.") end
+		if p.owned[id] ~= true then return finish("Coins tidak cukup!") end
+	else
+		if not wasOwned then
+			if p.coinsValue.Value < item.Price then return finish("Coins tidak cukup!") end
+			p.coinsValue.Value -= item.Price
+			p.owned[id] = true
+		end
+		p.equipped = equip
+	end
+	applyAura(player)
+	if not wasOwned then return finish(item.Name .. " dibeli!") end
+	return finish(p.equipped == id and item.Name .. " dipakai!" or "Aura dilepas!")
 end
 
 local function rewardWinner(player)
@@ -212,6 +301,66 @@ end
 local lobby = part("WaitingPlatform", Vector3.new(36, 1, 36), Vector3.new(0, 2, 75), Color3.fromRGB(65, 100, 140))
 spawn.Position = Vector3.new(0, 3, 75)
 spawn.Duration = 0
+
+-- Physical shop: no additional LocalScript required.
+local shopSign = part("ShopSign", Vector3.new(20, 3, 1), Vector3.new(0, 8, 87), Color3.fromRGB(32, 38, 48))
+local function sign(object, message, offset)
+	local board = Instance.new("BillboardGui")
+	board.Size = UDim2.fromOffset(220, 65)
+	board.StudsOffset = Vector3.new(0, offset, 0)
+	board.AlwaysOnTop = true
+	board.Parent = object
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.TextColor3 = Color3.new(1, 1, 1)
+	text.TextStrokeTransparency = 0.2
+	text.TextScaled = true
+	text.Font = Enum.Font.GothamBold
+	text.Text = message
+	text.Parent = board
+end
+sign(shopSign, "COSMETIC SHOP", 2)
+local function shopFeedback(player, message)
+	local pg = player:FindFirstChildOfClass("PlayerGui")
+	if not pg then return end
+	local old = pg:FindFirstChild("DontPressItShopMessage")
+	if old then old:Destroy() end
+	local screen = Instance.new("ScreenGui")
+	screen.Name = "DontPressItShopMessage"
+	screen.ResetOnSpawn = false
+	local text = Instance.new("TextLabel")
+	text.AnchorPoint = Vector2.new(0.5, 0.5)
+	text.Position = UDim2.fromScale(0.5, 0.8)
+	text.Size = UDim2.fromScale(0.7, 0.08)
+	text.BackgroundColor3 = Color3.fromRGB(25, 28, 35)
+	text.TextColor3 = Color3.new(1, 1, 1)
+	text.TextScaled = true
+	text.Font = Enum.Font.GothamBold
+	text.Text = message
+	text.Parent = screen
+	screen.Parent = pg
+	task.delay(4, function() screen:Destroy() end)
+end
+for index, id in {"Blue", "Fire", "Gold"} do
+	local item = catalog[id]
+	local stand = part("Shop_" .. id, Vector3.new(5, 3, 5), Vector3.new((index - 2) * 10, 4, 84), item.Color)
+	stand.Material = Enum.Material.Neon
+	sign(stand, item.Name .. " | " .. item.Price .. " Coins", 3)
+	local action = Instance.new("ProximityPrompt")
+	action.ActionText = "Beli / Pakai / Lepas"
+	action.ObjectText = item.Name
+	action.MaxActivationDistance = 7
+	action.RequiresLineOfSight = false
+	action.Parent = stand
+	action.Triggered:Connect(function(player)
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local h = character and character:FindFirstChildOfClass("Humanoid")
+		if not root or not h or h.Health <= 0 or (root.Position - stand.Position).Magnitude > 10 or participants[player] then return end
+		shopFeedback(player, shopAction(player, id))
+	end)
+end
 
 local function alive(player)
 	local original = participants[player]
