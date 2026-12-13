@@ -1,6 +1,6 @@
 # DON'T PRESS IT
 
-Roblox v0.7 — Visual & UI.
+Roblox v0.8 — Audio Update.
 
 ## Instalasi manual
 1. Stop testing (Shift+F5).
@@ -27,3 +27,10 @@ V0.4.1 telah dikonfirmasi dari screenshot pengguna: 25 Coins dan 1 Win, DataStor
 - HUD dengan sudut membulat, stroke, padding dan batas ukuran teks. Label tombol tidak lagi menduplikasi countdown.
 - Sepuluh event, ronde, shop, hadiah dan fallback DataStore dipertahankan.
 - V0.7 belum diuji di Roblox Studio; visual, mobile, multiplayer dan penyimpanan perlu pengujian.
+
+
+## v0.8 — Audio Update
+- SoundService cues untuk tombol, tiga detik terakhir intermission, awal ronde, event, kemenangan, kekalahan, dan transaksi kosmetik berhasil.
+- Menggunakan asset Roblox 12221990 dengan variasi volume dan pitch; ketersediaan playback belum diuji.
+- Musik opsional: isi MUSIC_ID dengan rbxassetid://ID dari audio Creator Store yang diizinkan untuk experience. Default kosong, musik belum aktif.
+- Semua fitur v0.7 dipertahankan. V0.8 belum diuji di Studio, mobile, multiplayer atau DataStore nyata.
