@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.6 — Chaos Update
+- Tambah Laser Sweep, Safe Zone, Ice Floor, Poison Rain, Shockwave; total 10 event.
+- Event 15 detik, petunjuk HUD untuk event baru, cleanup objek sementara dan reset properti lantai.
+- Shop, Coins/Wins, ronde dan DataStore fallback dipertahankan.
+- V0.6 belum diuji di Studio, multiplayer atau DataStore nyata. Pengguna melaporkan selesai tahap sebelumnya; penyimpanan permanen belum diverifikasi.
+
 ## v0.5 (merged onto v0.4.1)
 - Shop fisik di lobby: Blue Aura 50 Coins, Fire Aura 100 Coins, Gold Aura 150 Coins.
 - Beli, pakai, lepas, validasi server, cek saldo, kepemilikan dan efek respawn.
